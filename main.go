@@ -5,6 +5,7 @@ import (
 	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 type model struct {
@@ -33,7 +34,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) View() string {
-	return m.msg
+	var style = lipgloss.NewStyle().
+		Bold(true).
+		Foreground(lipgloss.Color("#050505ff")).
+		Background(lipgloss.Color("14")).
+		PaddingLeft(4).
+		PaddingRight(4)
+
+	wlcmMsg := style.Render("Welcome to CLI Note Taking App 📝")
+
+	return wlcmMsg
 }
 
 func main() {
