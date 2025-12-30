@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 
+	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/textarea"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -14,7 +15,16 @@ import (
 var (
 	vaultDir    string
 	cursorStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
+	docStyle    = lipgloss.NewStyle().Margin(1, 2)
 )
+
+type item struct {
+	title, desc string
+}
+
+func (i item) Title() string       { return i.title }
+func (i item) Description() string { return i.desc }
+func (i item) FilterValue() string { return i.title }
 
 func init() {
 	homeDir, err := os.UserHomeDir()
@@ -30,7 +40,8 @@ type model struct {
 	newFileInputVisible bool
 	currenFile          *os.File
 	noteTextArea        textarea.Model
-	// noteTextAreaVisible bool
+	list                list.Model
+	showList            bool
 }
 
 func initialModel() model {
@@ -52,11 +63,13 @@ func initialModel() model {
 	ta.Placeholder = "Start typing..."
 	ta.Focus()
 
+	noteList := listFiles()
+
 	return model{
 		newFileInput:        ti,
 		newFileInputVisible: false,
 		noteTextArea:        ta,
-		// noteTextAreaVisible: false,
+		list:                list.New(noteList, list.NewDefaultDelegate(), 0, 0),
 	}
 }
 
@@ -67,10 +80,17 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		h, v := docStyle.GetFrameSize()
+		m.list.SetSize(msg.Width-h, msg.Height-v)
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c":
 			return m, tea.Quit
+
+		case "ctrl+l":
+			m.showList = true
+			return m, nil
 
 		case "ctrl+n":
 			m.newFileInputVisible = true
@@ -128,6 +148,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.currenFile != nil {
 		m.noteTextArea, cmd = m.noteTextArea.Update(msg)
 	}
+	if m.showList {
+		m.list, cmd = m.list.Update(msg)
+	}
 	return m, cmd
 }
 
@@ -152,7 +175,32 @@ func (m model) View() string {
 	if m.currenFile != nil {
 		view = m.noteTextArea.View()
 	}
+	if m.showList {
+		view = m.list.View()
+	}
 	return fmt.Sprintf("\n%s\n\n%s\n\n%s\n", wlcmMsg, view, help)
+}
+
+func listFiles() []list.Item {
+	items := make([]list.Item, 0)
+	entries, err := os.ReadDir(vaultDir)
+	if err != nil {
+		log.Fatal("Unable to read notes...")
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			info, err := entry.Info()
+			if err != nil {
+				continue
+			}
+			modTime := info.ModTime().Format("2026-12-30 13:11:09")
+			items = append(items, item{
+				title: info.Name(),
+				desc:  fmt.Sprintf("Modified: %s", modTime),
+			})
+		}
+	}
+	return items
 }
 
 func main() {
