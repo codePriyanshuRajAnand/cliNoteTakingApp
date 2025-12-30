@@ -64,12 +64,18 @@ func initialModel() model {
 	ta.Focus()
 
 	noteList := listFiles()
+	finalList := list.New(noteList, list.NewDefaultDelegate(), 0, 0)
+	finalList.Title = "All available Notes 📝"
+	finalList.Styles.Title = lipgloss.NewStyle().
+		Foreground(lipgloss.Color("#f2dbdbff")).
+		Background(lipgloss.Color("14")).
+		Padding(0, 1)
 
 	return model{
 		newFileInput:        ti,
 		newFileInputVisible: false,
 		noteTextArea:        ta,
-		list:                list.New(noteList, list.NewDefaultDelegate(), 0, 0),
+		list:                finalList,
 	}
 }
 
@@ -82,7 +88,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		h, v := docStyle.GetFrameSize()
-		m.list.SetSize(msg.Width-h, msg.Height-v)
+		m.list.SetSize(msg.Width-h, msg.Height-v-5)
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c":
@@ -90,6 +96,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case "ctrl+l":
 			m.showList = true
+			noteList := listFiles()
+			m.list.SetItems(noteList)
 			return m, nil
 
 		case "ctrl+n":
@@ -123,6 +131,26 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "enter":
 			if m.currenFile != nil {
 				break
+			}
+			if m.showList {
+				item, ok := m.list.SelectedItem().(item)
+				if ok {
+					filepath := fmt.Sprintf("%s/%s", vaultDir, item.title)
+					content, err := os.ReadFile(filepath)
+					if err != nil {
+						log.Fatalf("Unable to retrieve the note %s", item.title)
+						return m, nil
+					}
+					m.noteTextArea.SetValue(string(content))
+					f, err := os.OpenFile(filepath, os.O_RDWR, 0644)
+
+					if err != nil {
+						log.Fatalf("Unable to open note %s getting error \"%s\"", item.title, err.Error())
+					}
+					m.currenFile = f
+					m.showList = false
+				}
+				return m, nil
 			}
 			filename := m.newFileInput.Value()
 			if filename != "" {
@@ -193,7 +221,7 @@ func listFiles() []list.Item {
 			if err != nil {
 				continue
 			}
-			modTime := info.ModTime().Format("2026-12-30 13:11:09")
+			modTime := info.ModTime().Format("2006-12-30 13:11:09")
 			items = append(items, item{
 				title: info.Name(),
 				desc:  fmt.Sprintf("Modified: %s", modTime),
