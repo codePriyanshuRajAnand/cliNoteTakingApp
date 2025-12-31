@@ -104,6 +104,37 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.newFileInputVisible = true
 			return m, nil
 
+		case "ctrl+d":
+			if m.showList {
+				item, ok := m.list.SelectedItem().(item)
+				if ok {
+					filepath := fmt.Sprintf("%s/%s", vaultDir, item.title)
+					err := os.Remove(filepath)
+					if err != nil {
+						log.Fatalf("Unable to delete the file, %s", err.Error())
+					}
+					m.showList = false
+				}
+				return m, nil
+			}
+			return m, nil
+
+		case "esc":
+			if m.newFileInputVisible {
+				m.newFileInputVisible = false
+			}
+			if m.showList {
+				if m.list.FilterState() == list.Filtering {
+					break
+				}
+				m.showList = false
+			}
+			if m.currenFile != nil {
+				m.noteTextArea.SetValue("")
+				m.currenFile = nil
+			}
+			return m, nil
+
 		case "ctrl+s":
 			if m.currenFile == nil {
 				break
@@ -194,7 +225,7 @@ func (m model) View() string {
 		Foreground(lipgloss.Color("0"))
 
 	wlcmMsg := style.Render("Welcome to CLI Note Taking App 📝")
-	help := helpStyle.Render("Ctrl+N: new file . Ctrl+L: list . Esc: back/save . Ctrl+S: save . Ctrl+C: Quit")
+	help := helpStyle.Render("Ctrl+N: new file . Ctrl+L: list . Esc: back . Ctrl+S: save . Ctrl+C: Quit . Ctrl+D: Delete")
 	view := ""
 	if m.newFileInputVisible {
 		view = m.newFileInput.View()
